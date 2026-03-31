@@ -8,6 +8,8 @@ import embed from 'vega-embed';
 import type {FileInfo} from '@mattermost/types/files';
 import type {Post} from '@mattermost/types/posts';
 
+import {validateSpec, createSafeLoader} from '../utils/specSecurity';
+
 type Props = {
     fileInfo: FileInfo;
     post: Post;
@@ -40,10 +42,12 @@ const VegaLiteFilePreview: React.FC<Props> = ({fileInfo}) => {
             try {
                 const response = await fetch(`/api/v4/files/${fileInfo.id}`);
                 if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    throw new Error(`HTTP ${response.status}`);
                 }
                 const spec = await response.json();
+                validateSpec(spec);
                 const opts: EmbedOptions = {
+                    loader: createSafeLoader(),
                     actions: {
                         export: true,
                         source: false,

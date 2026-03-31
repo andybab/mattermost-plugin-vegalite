@@ -16,6 +16,7 @@ const VEGALITE_MIME_TYPE = 'application/vnd.vegalite.v5+json';
 export default class Plugin {
     public async initialize(registry: PluginRegistry, store: Store<GlobalState>) {
         const style = document.createElement('style');
+        // SECURITY: this string must remain a static literal — never interpolate runtime values here
         style.textContent = ':has(.vegalite-post-attachment) [data-testid="fileAttachmentList"] { display: none; }';
         document.head.appendChild(style);
 

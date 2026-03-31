@@ -14,7 +14,7 @@ Check and generate manifest:
   image: docker.ops.iszn.cz/szn-image/golang-build
   retry: 2
   script:
-    - make apply
+    - make apply NPM=npm
   artifacts:
     expire_in: 3d
     paths:

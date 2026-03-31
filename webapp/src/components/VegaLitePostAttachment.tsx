@@ -7,6 +7,8 @@ import embed from 'vega-embed';
 
 import type {FileInfo} from '@mattermost/types/files';
 
+import {validateSpec, createSafeLoader} from '../utils/specSecurity';
+
 type Props = {
     postId: string;
 }
@@ -35,10 +37,12 @@ const VegaLiteChart: React.FC<ChartProps> = ({fileInfo}) => {
             try {
                 const response = await fetch(`/api/v4/files/${fileInfo.id}`);
                 if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    throw new Error(`HTTP ${response.status}`);
                 }
                 const spec = await response.json();
+                validateSpec(spec);
                 const opts: EmbedOptions = {
+                    loader: createSafeLoader(),
                     actions: {
                         export: true,
                         source: false,
@@ -91,11 +95,13 @@ const VegaLitePostAttachment: React.FC<Props> = ({postId}) => {
                 }
                 const data = await response.json();
 
-                // Mattermost returns either an array or an object with a `files` key
-                const files: FileInfo[] = Array.isArray(data) ? data : (data.files ?? []);
-                setVegaFiles(files.filter(isVegaLiteFile));
-            } catch {
-                // silently ignore — don't break the post rendering
+                // Mattermost returns either an array or an object with a `files` key.
+                // Verify each file's post_id matches to guard against tampered responses.
+                const allFiles: FileInfo[] = Array.isArray(data) ? data : (data.files ?? []);
+                const verified = allFiles.filter((f: FileInfo) => f.post_id === postId);
+                setVegaFiles(verified.filter(isVegaLiteFile));
+            } catch (err) {
+                console.warn('[vegalite-plugin] Failed to fetch file info for post', postId, err);
             }
         };
 
