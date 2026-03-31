@@ -8,10 +8,29 @@ import type {GlobalState} from '@mattermost/types/store';
 
 import type {PluginRegistry} from 'types/mattermost-webapp';
 
+import VegaLiteFilePreview from './components/VegaLiteFilePreview';
+import VegaLitePostAttachment from './components/VegaLitePostAttachment';
+
+const VEGALITE_MIME_TYPE = 'application/vnd.vegalite.v5+json';
+
 export default class Plugin {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-function
     public async initialize(registry: PluginRegistry, store: Store<GlobalState>) {
-        // @see https://developers.mattermost.com/extend/plugins/webapp/reference/
+        const style = document.createElement('style');
+        style.textContent = ':has(.vegalite-post-attachment) [data-testid="fileAttachmentList"] { display: none; }';
+        document.head.appendChild(style);
+
+        registry.registerPostMessageAttachmentComponent(VegaLitePostAttachment);
+
+        registry.registerFilePreviewComponent(
+            (fileInfos) => {
+                const infos = Array.isArray(fileInfos) ? fileInfos : [fileInfos];
+                return infos.some((f) =>
+                    f.mime_type === VEGALITE_MIME_TYPE ||
+                    f.name?.endsWith('.vl.json'),
+                );
+            },
+            VegaLiteFilePreview,
+        );
     }
 }
 
