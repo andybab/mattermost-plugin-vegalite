@@ -1,0 +1,80 @@
+image: docker.ops.iszn.cz/szn-image/node-ci:22-szn1
+
+Install webapp dependencies:
+  retry: 2
+  script:
+    - cd webapp
+    - npm install
+  artifacts:
+    expire_in: 3d
+    paths:
+      - webapp/node_modules
+
+Check and generate manifest:
+  image: docker.ops.iszn.cz/szn-image/golang-build
+  retry: 2
+  script:
+    - make apply
+  artifacts:
+    expire_in: 3d
+    paths:
+      - server/manifest.go
+      - webapp/src/manifest.ts
+
+Test webapp:
+  retry: 2
+  script:
+    - cd webapp
+    - npm run test
+  needs:
+    - job: Check and generate manifest
+      artifacts: true
+    - job: Install webapp dependencies
+      artifacts: true
+
+Build webapp:
+  retry: 2
+  script:
+    - cd webapp
+    - npm run build
+  needs:
+    - job: Check and generate manifest
+      artifacts: true
+    - job: Install webapp dependencies
+      artifacts: true
+  artifacts:
+    expire_in: 3d
+    paths:
+      - webapp/dist/
+
+Server checks and build:
+  retry: 2
+  image: docker.ops.iszn.cz/szn-image/golang-build
+  script:
+    - make install-go-tools
+    - ./bin/gotestsum --format standard-verbose --junitfile report.xml -- ./...
+    - make server
+  needs:
+    - job: Check and generate manifest
+      artifacts: true
+  artifacts:
+    expire_in: 3d
+    paths:
+      - server/dist/
+
+Bundle plugin:
+  retry: 2
+  image: docker.ops.iszn.cz/szn-image/golang-build
+  script:
+    - make bundle
+  needs:
+    - job: Check and generate manifest
+      artifacts: true
+    - job: Server checks and build
+      artifacts: true
+    - job: Build webapp
+      artifacts: true
+  artifacts:
+    expire_in: 3m
+    paths:
+      - dist/*.tar.gz
